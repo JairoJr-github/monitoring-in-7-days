@@ -48,7 +48,7 @@ with sync_playwright() as p:
     browser.close()
 
 webm = glob.glob(str(vid / "*.webm"))[0]
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "3", "-i", webm, "-vf",
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "4", "-i", webm, "-vf",
                 "fps=4,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=48:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle",
                 str(out / "demo.gif")], check=True)
 shutil.copy(webm, out / "demo.webm")
