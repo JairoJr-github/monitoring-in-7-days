@@ -60,11 +60,11 @@ groups:
   - name: containers
     rules:
       - alert: ContainerRestarting
-        expr: changes(container_start_time_seconds{name!=""}[15m]) > 0
+        expr: changes(container_start_time_seconds{image!=""}[15m]) > 0
         for: 0m
         labels: {severity: warning}
         annotations:
-          summary: "Container {{ $labels.name }} restarted in the last 15 minutes"
+          summary: "Container {{ $labels.image }} ({{ $labels.name }}) restarted in the last 15 minutes"
           runbook: runbooks/RUNBOOK.md#containerrestarting
 
   - name: database

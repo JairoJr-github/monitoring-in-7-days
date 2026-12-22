@@ -25,7 +25,7 @@ This stack answers four questions in under a minute: **Is it up? Is it slow? Is 
 | Alertmanager | Groups, deduplicates and routes alerts |
 | alert-relay | Sends alerts to Telegram and WhatsApp, with the runbook link |
 | Grafana | 5 dashboards, provisioned as code |
-| node-exporter, cAdvisor | Host and container metrics |
+| node-exporter, cAdvisor | Host and container metrics (cAdvisor reads containerd, so it works on Docker 28 and 29) |
 | blackbox-exporter | HTTP uptime, response time and TLS expiry for any URL |
 | postgres-exporter | Database health |
 | demo-app | Sample shop with real traffic, so every dashboard has data on day one |

@@ -426,7 +426,7 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(node_network_receive_bytes_total{device!=\"lo\"}[1m]))",
+          "expr": "sum(rate(node_network_receive_bytes_total{device!~\"lo|veth.*|br-.*|docker.*\"}[1m]))",
           "legendFormat": "in",
           "refId": "A",
           "datasource": {
@@ -435,7 +435,7 @@
           }
         },
         {
-          "expr": "-sum(rate(node_network_transmit_bytes_total{device!=\"lo\"}[1m]))",
+          "expr": "-sum(rate(node_network_transmit_bytes_total{device!~\"lo|veth.*|br-.*|docker.*\"}[1m]))",
           "legendFormat": "out",
           "refId": "B",
           "datasource": {

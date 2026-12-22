@@ -7,6 +7,7 @@ services:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
       - --web.enable-lifecycle
+    extra_hosts: ["host.docker.internal:host-gateway"]
     volumes:
       - ./prometheus:/etc/prometheus:ro
       - prometheus-data:/prometheus
@@ -43,17 +44,22 @@ services:
   node-exporter:
     image: prom/node-exporter:v1.8.2
     command: [--path.rootfs=/host]
+    network_mode: host   # sees the host's real network interfaces
     pid: host
     volumes: ["/:/host:ro,rslave"]
     restart: unless-stopped
 
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    image: ghcr.io/google/cadvisor:v0.53.0
+    # Read containers through containerd (namespace "moby"): works with Docker 28 and with
+    # Docker 29's containerd image store, where the Docker path of cAdvisor finds no containers.
+    command: [--docker=unix:///nonexistent.sock, --containerd=/run/containerd/containerd.sock, --containerd-namespace=moby]
     privileged: true
     devices: ["/dev/kmsg"]
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
+      - /run/containerd:/run/containerd:ro
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
       - /dev/disk/:/dev/disk:ro
@@ -76,6 +82,7 @@ services:
       test: [CMD, pg_isready, -U, shop]
       interval: 5s
       retries: 10
+      start_period: 120s
     restart: unless-stopped
 
   postgres-exporter:

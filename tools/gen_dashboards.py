@@ -52,6 +52,11 @@ def dashboard(uid, title, panels, tags):
             "panels": layout(panels), "templating": {"list": []}, "annotations": {"list": []}}
 
 
+def by_image(expr):
+    """Sum a container metric per short image name: docker.io/prom/prometheus:v2 -> prometheus."""
+    return f'sum by (app) (label_replace({expr}, "app", "$1", "image", "(?:.*/)?([^/:@]+)(?::.*|@.*)?"))'
+
+
 CPU = '100 - avg(rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100'
 MEM = "(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100"
 DISK = '(1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100'
@@ -66,17 +71,17 @@ DASHBOARDS = {
         ts("Memory", [("node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes", "used"),
                       ("node_memory_MemAvailable_bytes", "available")], "bytes"),
         ts("Load average", [("node_load1", "1m"), ("node_load5", "5m"), ("node_load15", "15m")]),
-        ts("Network", [('sum(rate(node_network_receive_bytes_total{device!="lo"}[1m]))', "in"),
-                       ('-sum(rate(node_network_transmit_bytes_total{device!="lo"}[1m]))', "out")], "Bps"),
+        ts("Network", [('sum(rate(node_network_receive_bytes_total{device!~"lo|veth.*|br-.*|docker.*"}[1m]))', "in"),
+                       ('-sum(rate(node_network_transmit_bytes_total{device!~"lo|veth.*|br-.*|docker.*"}[1m]))', "out")], "Bps"),
     ], ["host"]),
     "02-containers": dashboard("containers", "2 · Containers", [
-        stat("Running containers", 'count(container_last_seen{name!=""})'),
-        stat("Restarts (15m)", 'sum(changes(container_start_time_seconds{name!=""}[15m])) or vector(0)', thresholds=[(1, "red")]),
-        stat("Total CPU", 'sum(rate(container_cpu_usage_seconds_total{name!=""}[1m])) * 100', "percent", decimals=1),
-        stat("Total memory", 'sum(container_memory_working_set_bytes{name!=""})', "bytes"),
-        ts("CPU by container", [('sum by (name) (rate(container_cpu_usage_seconds_total{name!=""}[1m])) * 100', "{{name}}")], "percent"),
-        ts("Memory by container", [('sum by (name) (container_memory_working_set_bytes{name!=""})', "{{name}}")], "bytes"),
-        ts("Network in by container", [('sum by (name) (rate(container_network_receive_bytes_total{name!=""}[1m]))', "{{name}}")], "Bps", w=24),
+        stat("Running containers", 'count(container_last_seen{image!=""})'),
+        stat("Restarts (15m)", 'sum(changes(container_start_time_seconds{image!=""}[15m])) or vector(0)', thresholds=[(1, "red")]),
+        stat("Total CPU", 'sum(rate(container_cpu_usage_seconds_total{image!=""}[1m])) * 100', "percent", decimals=1),
+        stat("Total memory", 'sum(container_memory_working_set_bytes{image!=""})', "bytes"),
+        ts("CPU by image", [(by_image('rate(container_cpu_usage_seconds_total{image!=""}[1m])') + " * 100", "{{app}}")], "percent"),
+        ts("Memory by image", [(by_image('container_memory_working_set_bytes{image!=""}'), "{{app}}")], "bytes"),
+        ts("Uptime by image (drops = restarts)", [(by_image('time() - container_start_time_seconds{image!=""}').replace("sum by", "min by"), "{{app}}")], "s", w=24),
     ], ["containers"]),
     "03-http-uptime": dashboard("http-uptime", "3 · HTTP & Uptime", [
         stat("Endpoints up", "sum(probe_success)", thresholds=None, w=6),
