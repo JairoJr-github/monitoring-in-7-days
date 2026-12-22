@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: monitoring-in-7-days
+    folder: Monitoring
+    type: file
+    allowUiUpdates: false
+    options: {path: /var/lib/grafana/dashboards}

@@ -1,0 +1,18 @@
+route:
+  receiver: relay
+  group_by: [alertname, instance]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  # alert-relay formats the alert and fans it out to Telegram and WhatsApp.
+  - name: relay
+    webhook_configs:
+      - url: http://alert-relay:9095/alert
+        send_resolved: true
+
+inhibit_rules:
+  - source_matchers: [severity="critical"]
+    target_matchers: [severity="warning"]
+    equal: [instance]

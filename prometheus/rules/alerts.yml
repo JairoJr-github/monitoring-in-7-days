@@ -1,0 +1,102 @@
+groups:
+  - name: host
+    rules:
+      - alert: HostHighCpu
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "CPU above 85% on {{ $labels.instance }}"
+          runbook: runbooks/RUNBOOK.md#hosthighcpu
+      - alert: HostHighMemory
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 90
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Memory above 90% on {{ $labels.instance }}"
+          runbook: runbooks/RUNBOOK.md#hosthighmemory
+      - alert: HostDiskAlmostFull
+        expr: (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) * 100 > 85
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Disk {{ $labels.mountpoint }} above 85% on {{ $labels.instance }}"
+          runbook: runbooks/RUNBOOK.md#hostdiskalmostfull
+
+  - name: targets
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.job }} target {{ $labels.instance }} is down"
+          runbook: runbooks/RUNBOOK.md#targetdown
+
+  - name: http
+    rules:
+      - alert: EndpointDown
+        expr: probe_success == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.instance }} is not answering 2xx"
+          runbook: runbooks/RUNBOOK.md#endpointdown
+      - alert: EndpointSlow
+        expr: probe_duration_seconds > 2
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} takes {{ $value | humanizeDuration }} to answer"
+          runbook: runbooks/RUNBOOK.md#endpointslow
+      - alert: CertificateExpiresSoon
+        expr: (probe_ssl_earliest_cert_expiry - time()) / 86400 < 14
+        for: 1h
+        labels: {severity: warning}
+        annotations:
+          summary: "TLS certificate of {{ $labels.instance }} expires in {{ $value | humanize }} days"
+          runbook: runbooks/RUNBOOK.md#certificateexpiressoon
+
+  - name: containers
+    rules:
+      - alert: ContainerRestarting
+        expr: changes(container_start_time_seconds{name!=""}[15m]) > 0
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: "Container {{ $labels.name }} restarted in the last 15 minutes"
+          runbook: runbooks/RUNBOOK.md#containerrestarting
+
+  - name: database
+    rules:
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "PostgreSQL is not reachable"
+          runbook: runbooks/RUNBOOK.md#postgresdown
+      - alert: PostgresTooManyConnections
+        expr: sum(pg_stat_activity_count) / max(pg_settings_max_connections) * 100 > 80
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "PostgreSQL connections at {{ $value | humanize }}% of max"
+          runbook: runbooks/RUNBOOK.md#postgrestoomanyconnections
+
+  - name: business
+    rules:
+      - alert: HighErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) * 100 > 5
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value | humanize }}% of requests are failing"
+          runbook: runbooks/RUNBOOK.md#higherrorrate
+      - alert: NoOrders
+        expr: sum(increase(shop_orders_total{status="paid"}[15m])) < 1
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "No paid order in the last 15 minutes"
+          runbook: runbooks/RUNBOOK.md#noorders
